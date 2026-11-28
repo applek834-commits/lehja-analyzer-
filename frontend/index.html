@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>آپ کا لہجہ | Roman Urdu Sentiment Analyzer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0d0d0b;
+            --panel: #141412;
+            --line: #2a2926;
+            --text: #ece8df;
+            --muted: #8a867c;
+            --brass: #e8b64a;
+            --c: #e8b64a;
+            --tint: 232, 182, 74;
+            --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+            --serif: Georgia, "Times New Roman", serif;
+            --sans: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            background: var(--bg);
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            color: var(--text);
+            font-family: var(--sans);
+            font-size: 15px;
+            line-height: 1.5;
+            background: radial-gradient(1000px 420px at 50% -120px, rgba(var(--tint), .13), transparent 70%), var(--bg);
+        }
+
+        body::after {
+            content: "";
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: .06;
+            z-index: 5;
+            background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+        }
+
+        .topbar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: var(--c);
+            transition: background-color .6s;
+            z-index: 6;
+        }
+
+        main {
+            position: relative;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 22px 48px;
+        }
+
+        h1 {
+            font-family: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Urdu Typesetting", serif;
+            font-weight: 400;
+            direction: rtl;
+            text-align: left;
+            font-size: clamp(48px, 11vw, 88px);
+            line-height: 1.6;
+            margin: 0;
+            padding: .1em 0 .55em;
+            overflow: visible;
+        }
+
+        h1 em {
+            font-style: normal;
+            color: var(--brass);
+        }
+
+        .sub {
+            position: relative;
+            clear: both;
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin: 14px 0 18px;
+        }
+
+        .sub b {
+            color: var(--brass);
+            font-weight: 400;
+        }
+
+        .lede {
+            margin: 0;
+            max-width: 520px;
+            color: var(--muted);
+        }
+
+        .console {
+            margin-top: 40px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            padding: 22px;
+        }
+
+        .bar {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin-bottom: 10px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 130px;
+            resize: vertical;
+            padding: 14px;
+            color: var(--text);
+            font: inherit;
+            font-size: 17px;
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 0;
+            outline: none;
+            transition: border-color .2s;
+        }
+
+        textarea:focus {
+            border-color: var(--brass);
+        }
+
+        textarea::placeholder {
+            color: #55524b;
+        }
+
+        .tools {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 14px;
+            font-family: var(--mono);
+            font-size: 12px;
+            color: var(--muted);
+        }
+
+        .ex,
+        .clear {
+            font: inherit;
+            color: var(--text);
+            background: transparent;
+            border: 1px solid var(--line);
+            padding: 6px 10px;
+            cursor: pointer;
+            transition: border-color .2s, color .2s, transform .15s;
+        }
+
+        .ex:hover {
+            border-color: var(--brass);
+            color: var(--brass);
+            transform: translateY(-2px);
+        }
+
+        .clear {
+            margin-left: auto;
+            color: var(--muted);
+        }
+
+        .clear:hover {
+            color: var(--text);
+            border-color: var(--muted);
+        }
+
+        .go {
+            width: 100%;
+            margin-top: 18px;
+            padding: 16px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: var(--mono);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            color: #0d0d0b;
+            background: var(--text);
+            border: none;
+            border-radius: 0;
+            cursor: pointer;
+            transition: background .2s, transform .1s;
+        }
+
+        .go span:last-child {
+            transition: transform .25s;
+        }
+
+        .go:hover {
+            background: var(--brass);
+        }
+
+        .go:hover span:last-child {
+            transform: translateX(6px);
+        }
+
+        .go:active {
+            transform: scale(.995);
+        }
+
+        .go:disabled {
+            opacity: .7;
+            cursor: default;
+        }
+
+        .keys {
+            margin-top: 10px;
+            font-family: var(--mono);
+            font-size: 11px;
+            color: #5d5a52;
+        }
+
+        kbd {
+            font: inherit;
+            border: 1px solid var(--line);
+            padding: 1px 5px;
+            color: var(--muted);
+        }
+
+        .error {
+            display: none;
+            margin-top: 16px;
+            padding: 10px 12px;
+            font-size: 14px;
+            color: #e8553d;
+            border: 1px solid #5a2a22;
+            background: #1a0f0c;
+        }
+
+        #result {
+            display: none;
+            margin-top: 28px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            padding: 26px 22px 22px;
+            animation: rise .5s ease both;
+        }
+
+        @keyframes rise {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        .res-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tag {
+            font-family: var(--mono);
+            font-size: 11px;
+            letter-spacing: .14em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+
+        .verdict {
+            font-family: var(--serif);
+            font-size: clamp(44px, 12vw, 92px);
+            line-height: 1;
+            letter-spacing: .01em;
+            color: var(--c);
+            margin-top: 8px;
+            transition: color .4s;
+            min-height: 1em;
+        }
+
+        .verdict.wait {
+            color: #4a4740;
+        }
+
+        .conf {
+            text-align: right;
+        }
+
+        .conf .n {
+            font-family: var(--mono);
+            font-size: clamp(34px, 7vw, 54px);
+            line-height: 1;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .conf .n small {
+            font-size: .45em;
+            color: var(--muted);
+            margin-left: 2px;
+        }
+
+        .echo {
+            margin: 20px 0 0;
+            padding-left: 12px;
+            border-left: 2px solid var(--c);
+            color: var(--muted);
+            font-size: 14px;
+            word-break: break-word;
+            transition: border-color .4s;
+        }
+
+        .gauge {
+            position: relative;
+            margin: 34px 0 8px;
+            height: 10px;
+            background: linear-gradient(90deg, #e8553d, #6e6a60 50%, #9fc27a);
+        }
+
+        .gauge::before,
+        .gauge::after {
+            content: "";
+            position: absolute;
+            top: -4px;
+            bottom: -4px;
+            width: 1px;
+            background: #0d0d0b;
+        }
+
+        .gauge::before {
+            left: 33.3%;
+        }
+
+        .gauge::after {
+            left: 66.6%;
+        }
+
+        .marker {
+            position: absolute;
+            top: -12px;
+            left: 50%;
+            width: 2px;
+            height: 34px;
+            background: var(--text);
+            transition: left .9s cubic-bezier(.2, .8, .2, 1);
+        }
+
+        .marker::before {
+            content: "";
+            position: absolute;
+            top: -6px;
+            left: -5px;
+            border: 6px solid transparent;
+            border-top: 7px solid var(--text);
+            border-bottom: 0;
+        }
+
+        .marker.scan {
+            transition: left .5s ease-in-out;
+        }
+
+        .ticks {
+            display: flex;
+            justify-content: space-between;
+            font-family: var(--mono);
+            font-size: 10px;
+            letter-spacing: .14em;
+            color: var(--muted);
+        }
+
+        .probs {
+            margin-top: 24px;
+            display: grid;
+            gap: 10px;
+        }
+
+        .prow {
+            display: grid;
+            grid-template-columns: 84px 1fr 56px;
+            align-items: center;
+            gap: 12px;
+            font-family: var(--mono);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: .08em;
+            color: var(--muted);
+        }
+
+        .prow .track {
+            height: 4px;
+            background: #23221f;
+        }
+
+        .prow .fill {
+            height: 100%;
+            width: 0;
+            opacity: .45;
+            transition: width .8s cubic-bezier(.2, .8, .2, 1), opacity .4s;
+        }
+
+        .prow.top .fill {
+            opacity: 1;
+        }
+
+        .prow.top {
+            color: var(--text);
+        }
+
+        .prow .v {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .log {
+            display: none;
+            margin-top: 40px;
+        }
+
+        .log h2 {
+            font-family: var(--mono);
+            font-weight: 400;
+            font-size: 11px;
+            letter-spacing: .16em;
+            text-transform: uppercase;
+            color: var(--muted);
+            margin: 0 0 8px;
+        }
+
+        .entry {
+            display: grid;
+            grid-template-columns: 70px 1fr 84px;
+            gap: 12px;
+            padding: 10px 6px;
+            cursor: pointer;
+            border-top: 1px solid var(--line);
+            font-size: 14px;
+            transition: background .2s, padding-left .2s;
+        }
+
+        .entry:last-child {
+            border-bottom: 1px solid var(--line);
+        }
+
+        .entry:hover {
+            background: #171715;
+            padding-left: 12px;
+        }
+
+        .entry .t {
+            font-family: var(--mono);
+            font-size: 12px;
+            color: #5d5a52;
+            padding-top: 2px;
+        }
+
+        .entry .x {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #c9c5bb;
+        }
+
+        .entry .l {
+            font-family: var(--mono);
+            font-size: 12px;
+            letter-spacing: .08em;
+            text-transform: uppercase;
+            text-align: right;
+            padding-top: 2px;
+        }
+
+        footer {
+            margin-top: 56px;
+            font-family: var(--mono);
+            font-size: 11px;
+            line-height: 1.8;
+            color: #5d5a52;
+        }
+
+        @media (max-width: 520px) {
+            main {
+                padding-top: 28px;
+            }
+
+            .conf {
+                text-align: left;
+            }
+
+            .entry {
+                grid-template-columns: 1fr 76px;
+            }
+
+            .entry .t {
+                display: none;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="topbar" id="topbar"></div>
+
+    <main>
+        <h1 lang="ur">آپ کا <em>لہجہ</em></h1>
+        <div class="sub"><b>Aap ka Lehja</b> &nbsp;/&nbsp; Roman Urdu Sentiment Analyzer</div>
+        <p class="lede">Paste a comment written in Roman Urdu. The model reads it and decides whether it is positive,
+            negative or neutral.</p>
+
+        <section class="console">
+            <div class="bar"><span>Input</span><span><span id="count">0</span> / 600</span></div>
+            <textarea id="text" maxlength="600" placeholder="maza a gya movie dakh k"></textarea>
+            <div class="tools" id="tools">
+                <span>Try:</span>
+                <button class="clear" id="clear" type="button">Clear</button>
+            </div>
+            <button class="go" id="btn" type="button"><span id="btnText">Check
+                    sentiment</span><span>&rarr;</span></button>
+            <div class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> to run &nbsp; <kbd>/</kbd> to focus the box</div>
+            <div class="error" id="error"></div>
+        </section>
+
+        <section id="result">
+            <div class="res-top">
+                <div>
+                    <div class="tag">Verdict</div>
+                    <div class="verdict wait" id="verdict">READING</div>
+                </div>
+                <div class="conf">
+                    <div class="tag">Confidence</div>
+                    <div class="n"><span id="pct">0.0</span><small>%</small></div>
+                </div>
+            </div>
+            <p class="echo" id="echo"></p>
+
+            <div class="gauge">
+                <div class="marker scan" id="marker"></div>
+            </div>
+            <div class="ticks"><span>NEGATIVE</span><span>NEUTRAL</span><span>POSITIVE</span></div>
+
+            <div class="probs" id="probs"></div>
+        </section>
+
+        <section class="log" id="log">
+            <h2>Session log</h2>
+            <div id="entries"></div>
+        </section>
+
+        <footer>
+            Model: distilbert-base-multilingual-cased, fine-tuned on 17,898 comments<br>
+            Labels: negative, neutral, positive
+        </footer>
+    </main>
+
+    <script>
+        const C = {
+            Positive: { hex: "#9fc27a", rgb: "159,194,122" },
+            Negative: { hex: "#e8553d", rgb: "232,85,61" },
+            Neutral: { hex: "#9a968b", rgb: "154,150,139" }
+        };
+        const EXAMPLES = [
+            { tag: "positive", text: "maza a gya movie dakh k" },
+            { tag: "negative", text: "ab achanak khawaja saad rafique ko khiyaal aagaya woh bhe peshawar mai is line pai 10 saal sai koi train nahe guzri" },
+            { tag: "neutral", text: "hakeqat hy" }
+        ];
+
+        const $ = id => document.getElementById(id);
+        const textEl = $("text"), btn = $("btn"), errorEl = $("error"), marker = $("marker");
+        const root = document.documentElement;
+        let log = [], scanTimer = null;
+
+        EXAMPLES.forEach(ex => {
+            const b = document.createElement("button");
+            b.className = "ex"; b.type = "button"; b.textContent = ex.tag;
+            b.onclick = () => { textEl.value = ex.text; updateCount(); check(); };
+            $("tools").insertBefore(b, $("clear"));
+        });
+
+        function updateCount() { $("count").textContent = textEl.value.length; }
+        textEl.addEventListener("input", updateCount);
+        textEl.addEventListener("keydown", e => { if (e.ctrlKey && e.key === "Enter") check(); });
+        document.addEventListener("keydown", e => {
+            if (e.key === "/" && document.activeElement !== textEl) { e.preventDefault(); textEl.focus(); }
+        });
+        $("clear").onclick = () => {
+            textEl.value = ""; updateCount(); $("result").style.display = "none"; errorEl.style.display = "none";
+            setTint(null); textEl.focus();
+        };
+        btn.onclick = check;
+
+        function setTint(label) {
+            const c = C[label];
+            root.style.setProperty("--c", c ? c.hex : "#e8b64a");
+            root.style.setProperty("--tint", c ? c.rgb : "232,182,74");
+        }
+        function showError(msg) { errorEl.textContent = msg; errorEl.style.display = "block"; }
+
+        function startScan() {
+            marker.classList.add("scan");
+            let right = true;
+            marker.style.left = "12%";
+            clearInterval(scanTimer);
+            scanTimer = setInterval(() => { marker.style.left = right ? "88%" : "12%"; right = !right; }, 500);
+            setTimeout(() => { marker.style.left = "88%"; right = false; }, 20);
+        }
+        function stopScan() { clearInterval(scanTimer); marker.classList.remove("scan"); }
+
+        function scramble(el, text) {
+            const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+            let frame = 0; const total = 18;
+            clearInterval(el._t);
+            el._t = setInterval(() => {
+                frame++;
+                const reveal = Math.floor(text.length * frame / total);
+                el.textContent = text.split("").map((ch, i) => i < reveal ? ch : letters[Math.floor(Math.random() * 26)]).join("");
+                if (frame >= total) { clearInterval(el._t); el.textContent = text; }
+            }, 35);
+        }
+
+        function countUp(el, to) {
+            const start = performance.now(), dur = 900;
+            function step(t) {
+                const p = Math.min(1, (t - start) / dur), e = 1 - Math.pow(1 - p, 3);
+                el.textContent = (to * e).toFixed(1);
+                if (p < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        }
+
+        function markerPos(data) {
+            let p;
+            if (data.probs) p = 0.5 + ((data.probs.Positive || 0) - (data.probs.Negative || 0)) / 2;
+            else if (data.label === "Positive") p = 0.5 + data.score / 2;
+            else if (data.label === "Negative") p = 0.5 - data.score / 2;
+            else p = 0.5;
+            return Math.min(0.97, Math.max(0.03, p));
+        }
+
+        async function check() {
+            const text = textEl.value.trim();
+            errorEl.style.display = "none";
+            if (!text) { showError("Enter a comment first."); return; }
+
+            btn.disabled = true; $("btnText").textContent = "Reading...";
+            const box = $("result");
+            box.style.display = "block";
+            box.style.animation = "none"; void box.offsetWidth; box.style.animation = "";
+            setTint(null);
+            const v = $("verdict"); v.classList.add("wait"); v.textContent = "READING";
+            $("pct").textContent = "0.0"; $("probs").innerHTML = ""; $("echo").textContent = text;
+            startScan();
+
+            try {
+                const res = await fetch("/predict", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ text })
+                });
+                if (!res.ok) throw new Error("server returned " + res.status);
+                const data = await res.json();
+                await new Promise(r => setTimeout(r, 600));
+                render(data);
+                addLog(text, data.label);
+            } catch (err) {
+                stopScan(); box.style.display = "none";
+                showError("Could not get a result (" + err.message + "). Check that the server is running.");
+            }
+            btn.disabled = false; $("btnText").textContent = "Check sentiment";
+        }
+
+        function render(data) {
+            stopScan();
+            setTint(data.label);
+            $("topbar").style.background = C[data.label].hex;
+            const v = $("verdict");
+            v.classList.remove("wait");
+            scramble(v, data.label.toUpperCase());
+            countUp($("pct"), data.score * 100);
+            marker.style.left = (markerPos(data) * 100) + "%";
+
+            const probsEl = $("probs");
+            probsEl.innerHTML = "";
+            if (data.probs) {
+                ["Positive", "Neutral", "Negative"].forEach(name => {
+                    const val = data.probs[name] || 0;
+                    const row = document.createElement("div");
+                    row.className = "prow" + (name === data.label ? " top" : "");
+                    row.innerHTML = '<span></span><div class="track"><div class="fill"></div></div><span class="v"></span>';
+                    row.children[0].textContent = name;
+                    row.children[2].textContent = (val * 100).toFixed(1) + "%";
+                    const fill = row.querySelector(".fill");
+                    fill.style.background = C[name].hex;
+                    probsEl.appendChild(row);
+                    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (val * 100) + "%"; }));
+                });
+            }
+        }
+
+        function addLog(text, label) {
+            const time = new Date().toLocaleTimeString([], { hour12: false });
+            log.unshift({ text, label, time });
+            log = log.slice(0, 6);
+            const list = $("entries");
+            list.innerHTML = "";
+            log.forEach(h => {
+                const row = document.createElement("div");
+                row.className = "entry";
+                const t = document.createElement("span"); t.className = "t"; t.textContent = h.time;
+                const x = document.createElement("span"); x.className = "x"; x.textContent = h.text;
+                const l = document.createElement("span"); l.className = "l"; l.textContent = h.label; l.style.color = C[h.label].hex;
+                row.append(t, x, l);
+                row.onclick = () => { textEl.value = h.text; updateCount(); textEl.focus(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+                list.appendChild(row);
+            });
+            $("log").style.display = "block";
+        }
+    </script>
+</body>
+
+</html>
